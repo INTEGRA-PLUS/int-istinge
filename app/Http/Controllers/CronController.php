@@ -426,6 +426,31 @@ class CronController extends Controller
                         $mesUltimaFactura = false;
                         $mesActualFactura = date('Y-m',strtotime($fecha));
 
+                        //  Pagos por adelantado: se crean a mano varias facturas "del mes" (una
+                        //  por cada mes pagado) con la fecha de su ciclo. Abajo solo se mira la
+                        //  ULTIMA factura, que en ese caso es la del mes mas lejano, y el cron
+                        //  facturaba igual todos los meses intermedios (latinnetandes, contrato
+                        //  3819: pago 6 meses y le salieron 2 facturas automaticas de mas).
+                        //  Si ya hay una factura manual marcada como la del mes en este ciclo, el
+                        //  mes ya esta facturado.
+                        $mesYaFacturadoManual = DB::table('facturas_contratos')
+                            ->join('factura', 'facturas_contratos.factura_id', '=', 'factura.id')
+                            ->where('facturas_contratos.contrato_nro', $contrato->nro)
+                            ->where('factura.estatus', '!=', 2)
+                            ->where('factura.tipo', '!=', 2)
+                            ->where(function ($q) {
+                                $q->whereNull('factura.facturacion_automatica')->orWhere('factura.facturacion_automatica', 0);
+                            })
+                            ->where('factura.factura_mes_manual', 1)
+                            ->where(function ($q) {
+                                $q->whereNull('factura.prorrateo_aplicado')->orWhere('factura.prorrateo_aplicado', 0);
+                            })
+                            ->whereRaw("DATE_FORMAT(factura.fecha, '%Y-%m') = ?", [$mesActualFactura])
+                            ->exists();
+                        if($mesYaFacturadoManual){
+                            continue;
+                        }
+
                         if($ultimaFactura){
 
                             //Validamos que solo vamos a evaluar por created_at a las f. electronicas, por que las pudieron emitir despues.
