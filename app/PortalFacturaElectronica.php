@@ -25,4 +25,17 @@ class PortalFacturaElectronica
             return null;
         }
     }
+
+    /**
+     * La factura del mes en curso, si ya llegó: mientras corre el plazo de
+     * pago se descarga desde ese aviso.
+     *
+     * @return object|null
+     */
+    public static function delMes()
+    {
+        $f = self::ultima();
+
+        return $f && substr((string) $f->periodo, 0, 7) === now()->format('Y-m') ? $f : null;
+    }
 }

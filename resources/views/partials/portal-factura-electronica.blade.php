@@ -1,7 +1,12 @@
 {{-- Factura electrónica de la suscripción a Integra, ya aprobada por la DIAN.
-     La entrega el Integra Portal cuando la emite; se muestra la del último mes. --}}
+     La entrega el Integra Portal cuando la emite; se muestra la del último mes.
+     Durante el plazo de pago, la del mes sale dentro del aviso de cobro. --}}
 @php
     $facturaElectronica = \App\PortalFacturaElectronica::ultima();
+    // Mientras corre el plazo de pago, la del mes se descarga desde ese aviso.
+    if ($facturaElectronica && \App\PortalPlazoPago::vigente() && \App\PortalFacturaElectronica::delMes()) {
+        $facturaElectronica = null;
+    }
 @endphp
 
 @if ($facturaElectronica)

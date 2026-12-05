@@ -53,6 +53,49 @@ class FacturaElectronicaPortalTest extends TestCase
         $this->assertStringContainsString('$150.000', $html);
     }
 
+    private function plazo(?string $limite)
+    {
+        $cache = new \ReflectionProperty(\App\PortalPlazoPago::class, 'cache');
+        $cache->setAccessible(true);
+        $cache->setValue(null, false);
+        if ($limite) {
+            \Illuminate\Support\Facades\Schema::create('portal_plazo_pago', function ($t) {
+                $t->date('periodo')->unique();
+                $t->dateTime('limite');
+            });
+            DB::table('portal_plazo_pago')->insert(['periodo' => now()->startOfMonth()->toDateString(), 'limite' => $limite]);
+        }
+    }
+
+    public function test_el_aviso_de_cobro_trae_contador_medios_de_pago_y_la_factura_del_mes()
+    {
+        $this->plazo(now()->addDays(5)->startOfDay()->toDateTimeString());
+        $this->entregar(['periodo' => now()->format('Y-m'), 'numero' => 'FVIC2000']);
+
+        $aviso = view('partials.portal-plazo-pago')->render();
+        $this->assertStringContainsString('se encuentra disponible para pago', $aviso);
+        $this->assertStringContainsString(strtoupper(rtrim(now()->locale('es')->isoFormat('MMM'), '.')).'/'.now()->year, $aviso);
+        $this->assertStringContainsString('42081411021', $aviso);
+        $this->assertStringContainsString('24900001066', $aviso);
+        $this->assertStringContainsString('FVIC2000', $aviso);
+        $this->assertStringContainsString('Descargar factura', $aviso);
+
+        // La del mes ya está dentro del aviso: el recuadro aparte no se repite.
+        $this->assertStringNotContainsString('FVIC2000', view('partials.portal-factura-electronica')->render());
+    }
+
+    public function test_sin_factura_emitida_el_aviso_solo_trae_contador_y_medios_de_pago()
+    {
+        $this->plazo(now()->addDays(5)->startOfDay()->toDateTimeString());
+        $this->entregar(['periodo' => now()->subMonth()->format('Y-m'), 'numero' => 'FVIC1500']);
+
+        $aviso = view('partials.portal-plazo-pago')->render();
+        $this->assertStringContainsString('3206909290', $aviso);
+        $this->assertStringNotContainsString('Descargar factura', $aviso);
+        // La del mes anterior sigue en su recuadro.
+        $this->assertStringContainsString('FVIC1500', view('partials.portal-factura-electronica')->render());
+    }
+
     public function test_solo_acepta_enlaces_https()
     {
         $this->expectException(ValidationException::class);
