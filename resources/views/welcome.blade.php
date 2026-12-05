@@ -497,6 +497,9 @@
 {{-- Plazo de pago con cuenta regresiva (Integra Portal) --}}
 @include('partials.portal-plazo-pago')
 
+{{-- Factura electrónica de la suscripción, para descargar (Integra Portal) --}}
+@include('partials.portal-factura-electronica')
+
 {{-- Notificaciones del sistema (Integra Portal) --}}
 @include('partials.portal-notificaciones')
 

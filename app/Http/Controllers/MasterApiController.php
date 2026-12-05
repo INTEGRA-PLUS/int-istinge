@@ -182,6 +182,57 @@ class MasterApiController extends Controller
     }
 
     /**
+     * El portal entrega la factura electrónica del mes, ya aprobada por la
+     * DIAN: el inicio muestra el botón para descargarla. `url` es un enlace
+     * firmado del portal al PDF (no requiere sesión allá). Si llega dos veces
+     * para el mismo mes, se actualiza.
+     */
+    public function facturaElectronica(Request $request)
+    {
+        $data = $request->validate([
+            'periodo' => ['required', 'date_format:Y-m'],
+            'numero' => ['required', 'string', 'max:40'],
+            'cufe' => ['nullable', 'string', 'max:120'],
+            'total' => ['nullable', 'numeric'],
+            'emitida_at' => ['nullable', 'date'],
+            // Solo https: se pinta como enlace en el inicio.
+            'url' => ['required', 'string', 'max:1000', 'url', 'regex:/^https:\/\//i'],
+        ]);
+
+        if (! Schema::hasTable('portal_facturas_electronicas')) {
+            Schema::create('portal_facturas_electronicas', function ($table) {
+                $table->bigIncrements('id');
+                $table->date('periodo')->unique();
+                $table->string('numero', 40);
+                $table->string('cufe', 120)->nullable();
+                $table->decimal('total', 14, 2)->nullable();
+                $table->dateTime('emitida_at')->nullable();
+                $table->text('url');
+                $table->timestamps();
+            });
+        }
+
+        $emitida = ! empty($data['emitida_at'])
+            ? \Carbon\Carbon::parse($data['emitida_at'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s')
+            : null;
+
+        DB::table('portal_facturas_electronicas')->updateOrInsert(
+            ['periodo' => $data['periodo'].'-01'],
+            [
+                'numero' => $data['numero'],
+                'cufe' => $data['cufe'] ?? null,
+                'total' => $data['total'] ?? null,
+                'emitida_at' => $emitida,
+                'url' => $data['url'],
+                'updated_at' => now(),
+                'created_at' => now(),
+            ]
+        );
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
      * Plazo de pago con contador: el portal fija la fecha y hora límite del
      * mes y el dashboard muestra la cuenta regresiva mientras el mes no esté
      * cubierto (comprobante enviado o pago confirmado). limite null = quitar.

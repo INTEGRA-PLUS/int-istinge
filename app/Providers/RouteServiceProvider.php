@@ -70,6 +70,7 @@ class RouteServiceProvider extends ServiceProvider
                  Route::post('activar', 'MasterApiController@activar');
                  Route::post('pago-confirmado', 'MasterApiController@pagoConfirmado');
                  Route::post('plazo-pago', 'MasterApiController@plazoPago');
+                 Route::post('factura-electronica', 'MasterApiController@facturaElectronica');
              });
     }
 
