@@ -57,6 +57,7 @@
                     <p style="margin:0 0 8px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#6b7280;">
                         ¿Ya pagaste? Adjunta el comprobante ({{ date('Y-m') }})
                     </p>
+                    @include('partials.portal-conceptos-pago')
                     <input type="file" name="archivo" accept=".jpg,.jpeg,.png,.webp,.pdf" required
                         style="display:block; width:100%; font-size:12px; color:#6b7280; margin-bottom:10px;">
                     @if ($errors->has('archivo'))

@@ -44,16 +44,15 @@
                             <input type="month" name="periodo" class="form-control" value="{{ old('periodo', date('Y-m')) }}" required>
                         </div>
                         <div class="form-group col-md-6">
-                            <label style="font-size:.8rem;">Valor pagado</label>
-                            <input type="number" min="0" name="valor" class="form-control" value="{{ old('valor') }}" placeholder="Ej: 80000">
-                        </div>
-                        <div class="form-group col-md-6">
                             <label style="font-size:.8rem;">Referencia / Nro. transacción</label>
                             <input type="text" name="referencia" class="form-control" value="{{ old('referencia') }}" placeholder="Opcional">
                         </div>
                         <div class="form-group col-md-6">
                             <label style="font-size:.8rem;">Comprobante (imagen o PDF) *</label>
                             <input type="file" name="archivo" class="form-control-file" accept="image/jpeg,image/png,image/webp,application/pdf" required>
+                        </div>
+                        <div class="form-group col-12">
+                            @include('partials.portal-conceptos-pago')
                         </div>
                         <div class="form-group col-12">
                             <label style="font-size:.8rem;">Observaciones</label>

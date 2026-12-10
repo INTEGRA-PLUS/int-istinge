@@ -33,6 +33,16 @@ class MiSuscripcionController extends Controller
         return view('mi-suscripcion.index', compact('comprobantes', 'configurado'));
     }
 
+    /** Lo que puede venir en un pago a Integra (el portal decide de quién es cada parte). */
+    const CONCEPTOS = [
+        'mensualidad'    => 'Mensualidad del software',
+        'ia'             => 'Inteligencia artificial',
+        'implementacion' => 'Implementación o migración',
+        'whatsapp'       => 'WhatsApp / mensajes',
+        'portafolio'     => 'Portafolio',
+        'otros'          => 'Otros servicios',
+    ];
+
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -41,7 +51,28 @@ class MiSuscripcionController extends Controller
             'valor'         => ['nullable', 'numeric', 'min:0'],
             'referencia'    => ['nullable', 'string', 'max:100'],
             'observaciones' => ['nullable', 'string', 'max:2000'],
+            'conceptos'     => ['required', 'array'],
+            'conceptos.*'   => ['nullable', 'numeric', 'min:0'],
+        ], [
+            'conceptos.required' => 'Escribe qué estás pagando (mensualidad, IA, portafolio…).',
         ]);
+
+        // Qué trae el pago: el portal lo revisa contra la imagen. Solo lo que
+        // tenga valor; el total es la suma.
+        $conceptos = [];
+        foreach (array_intersect_key($data['conceptos'], self::CONCEPTOS) as $clave => $v) {
+            if ((float) $v > 0) {
+                $conceptos[$clave] = round((float) $v, 2);
+            }
+        }
+        if (! $conceptos) {
+            return back()->withInput()->withErrors(['conceptos' => 'Escribe el valor de lo que estás pagando.']);
+        }
+        $data['valor'] = array_sum($conceptos);
+        $partesConceptos = [];
+        foreach ($conceptos as $clave => $v) {
+            $partesConceptos['conceptos['.$clave.']'] = $v;
+        }
 
         $token = (string) config('services.portal.token');
         if ($token === '') {
@@ -66,10 +97,11 @@ class MiSuscripcionController extends Controller
                     'periodo'           => $data['periodo'],
                     'portal_empresa_id' => $portalEmpresaId,
                     'nit'               => $nit,
+                    'dominio'           => config('app.url'),
                     'valor'             => isset($data['valor']) ? $data['valor'] : null,
                     'referencia'        => isset($data['referencia']) ? $data['referencia'] : null,
                     'observaciones'     => isset($data['observaciones']) ? $data['observaciones'] : null,
-                ], function ($v) { return $v !== null; }));
+                ], function ($v) { return $v !== null; }) + $partesConceptos);
         } catch (\Throwable $e) {
             return back()->with('error', 'No se pudo enviar el comprobante (portal no disponible). Inténtalo en unos minutos.');
         }

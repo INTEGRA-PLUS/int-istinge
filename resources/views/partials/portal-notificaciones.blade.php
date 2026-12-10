@@ -60,6 +60,7 @@
                             {{ csrf_field() }}
                             <input type="hidden" name="periodo" value="{{ date('Y-m') }}">
                             <input type="hidden" name="observaciones" value="Enviado desde el recordatorio de pago">
+                            @include('partials.portal-conceptos-pago')
                             <input type="file" name="archivo" accept=".jpg,.jpeg,.png,.webp,.pdf" required
                                 style="font-size:12px; color:#64748b; max-width:260px;">
                             <button type="submit"

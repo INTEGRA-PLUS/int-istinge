@@ -85,6 +85,7 @@
             {{ csrf_field() }}
             <input type="hidden" name="periodo" value="{{ date('Y-m') }}">
             <input type="hidden" name="observaciones" value="Enviado desde el contador de plazo de pago">
+            @include('partials.portal-conceptos-pago')
             <input type="file" name="archivo" accept=".jpg,.jpeg,.png,.webp,.pdf" required style="font-size:12px; color:#64748b; max-width:260px;">
             <button type="submit" style="padding:6px 14px; border-radius:7px; border:0; background:#e11d48; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">
                 <i class="fas fa-paper-plane"></i> Enviar comprobante
