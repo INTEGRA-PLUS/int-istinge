@@ -106,13 +106,24 @@ class MiSuscripcionController extends Controller
             return back()->with('error', 'No se pudo enviar el comprobante (portal no disponible). Inténtalo en unos minutos.');
         }
 
+        // Laravel 7: Response::json() NO recibe clave (eso llegó en la 8) y
+        // devuelve el cuerpo entero. Con json('comprobante_id') se guardaba un
+        // arreglo en la columna y el insert reventaba con un 500 DESPUÉS de que
+        // el portal ya había recibido el comprobante.
+        $cuerpo = $respuesta->json();
+        $cuerpo = is_array($cuerpo) ? $cuerpo : [];
+
         if (! $respuesta->successful()) {
-            return back()->with('error', 'El portal rechazó el envío: '.($respuesta->json('message') ?: 'HTTP '.$respuesta->status()));
+            $motivo = isset($cuerpo['message']) && is_string($cuerpo['message']) && $cuerpo['message'] !== ''
+                ? $cuerpo['message']
+                : 'HTTP '.$respuesta->status();
+
+            return back()->with('error', 'El portal rechazó el envío: '.$motivo);
         }
 
         $ruta = $archivo->store('portal-comprobantes');
         PortalComprobante::create([
-            'portal_comprobante_id' => $respuesta->json('comprobante_id'),
+            'portal_comprobante_id' => isset($cuerpo['comprobante_id']) && is_numeric($cuerpo['comprobante_id']) ? (int) $cuerpo['comprobante_id'] : null,
             'periodo'               => $data['periodo'].'-01',
             'archivo'               => $ruta,
             'valor'                 => isset($data['valor']) ? $data['valor'] : null,
