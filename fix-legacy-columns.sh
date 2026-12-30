@@ -650,6 +650,38 @@ for DB in "${DBS[@]}"; do
     echo "    (sin tabla grupos_corte)"
   fi
 
+  # --- 23) plantillas.estado_meta + wpp_pendientes_plantilla -----------------
+  #  Estado real de las plantillas en Meta y recibos que esperan su aprobación
+  #  (30-12-2026). La tarea whatsapp:sincronizar-plantillas crea lo mismo sola;
+  #  este bloque queda para bases nuevas o por si ese usuario no puede alterar.
+  if table_exists "$DB" "plantillas"; then
+    if column_exists "$DB" "plantillas" "estado_meta"; then
+      echo "    [plantillas.estado_meta] ya existe, salto"
+    else
+      dm "$DB" -e "ALTER TABLE plantillas ADD COLUMN estado_meta VARCHAR(30) NULL DEFAULT NULL;"
+      echo "    [plantillas.estado_meta] agregada"
+    fi
+    if table_exists "$DB" "wpp_pendientes_plantilla"; then
+      echo "    [wpp_pendientes_plantilla] ya existe, salto"
+    else
+      dm "$DB" -e "CREATE TABLE wpp_pendientes_plantilla (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        empresa INT NOT NULL,
+        tipo VARCHAR(20) NOT NULL,
+        referencia_id BIGINT UNSIGNED NOT NULL,
+        usuario_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        plantilla VARCHAR(191) NOT NULL,
+        datos TEXT NULL,
+        estado VARCHAR(20) NOT NULL DEFAULT 'pendiente',
+        created_at TIMESTAMP NULL DEFAULT NULL,
+        updated_at TIMESTAMP NULL DEFAULT NULL,
+        UNIQUE KEY uq_wpp_pend_plantilla (empresa, tipo, referencia_id, usuario_id),
+        KEY idx_wpp_pend_estado (empresa, estado)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;"
+      echo "    [wpp_pendientes_plantilla] creada"
+    fi
+  fi
+
 done
 
 echo "==> Listo."

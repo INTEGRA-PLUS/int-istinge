@@ -101,7 +101,7 @@ class AvisosController extends Controller
         $opcion = 'SMS';
 
         view()->share(['title' => 'Envío de Notificaciones por '.$opcion, 'icon' => 'fas fa-paper-plane']);
-        $plantillas = Plantilla::where('status', 1)->whereIn('tipo', [0, 2, 3])->get();
+        $plantillas = Plantilla::where('status', 1)->whereIn('tipo', [0, 2, 3])->elegibles()->get();
         $contratos = Contrato::select('contracts.*', 'contactos.id as c_id', 'contactos.nombre as c_nombre', 'contactos.apellido1 as c_apellido1', 'contactos.apellido2 as c_apellido2', 'contactos.nit as c_nit', 'contactos.telefono1 as c_telefono', 'contactos.email as c_email', 'contactos.barrio as c_barrio')
 			->join('contactos', 'contracts.client_id', '=', 'contactos.id')
             ->where('contracts.empresa', Auth::user()->empresa)
@@ -132,7 +132,7 @@ class AvisosController extends Controller
         $opcion = 'whatsapp';
 
         view()->share(['title' => 'Envío de Notificaciones por '.$opcion, 'icon' => 'fas fa-paper-plane']);
-        $plantillas = Plantilla::where('status', 1)->whereIn('tipo', [3])->get();
+        $plantillas = Plantilla::where('status', 1)->whereIn('tipo', [3])->elegibles()->get();
 
         $contratos = Contrato::select('contracts.*', 'contactos.id as c_id',
         'contactos.nombre as c_nombre', 'contactos.apellido1 as c_apellido1',
@@ -314,6 +314,9 @@ class AvisosController extends Controller
         // Si la plantilla es de tipo Meta, guardar la configuración de body_dinamic primero
         $plantilla = Plantilla::find($request->plantilla);
         if ($plantilla && $plantilla->tipo == 3 && $request->type == 'whatsapp') {
+            if ($motivo = $plantilla->motivoNoEnviable()) {
+                return back()->with('danger', $motivo);
+            }
             $bodyDinamic = $request->input('body_dinamic_params', null);
             if ($bodyDinamic && is_array($bodyDinamic)) {
                 // Guardar como JSON string con formato [["[campo1]", "[campo2]", ...]]
@@ -851,6 +854,9 @@ class AvisosController extends Controller
         $plantilla = Plantilla::find($request->plantilla_id);
         if (!$plantilla || $plantilla->tipo != 3) {
             return response()->json(['error' => 'Plantilla no válida o no es de tipo Meta'], 422);
+        }
+        if ($motivo = $plantilla->motivoNoEnviable()) {
+            return response()->json(['error' => $motivo], 422);
         }
 
         // Guardar body_dinamic en primer lote si viene

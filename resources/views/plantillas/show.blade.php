@@ -101,7 +101,7 @@
     					<tr>
     					<tr>
     						<th>Estado</th>
-    						<td><span class="text-{{$plantilla->status('true')}}">{{ $plantilla->status() }}</span></td>
+    						<td><span class="text-{{$plantilla->status('true')}}">{{ $plantilla->status() }}</span>@if($plantilla->tipo == 3 && $plantilla->estadoMeta())<br><small class="text-{{ $plantilla->estado_meta == 'APPROVED' ? 'success' : ($plantilla->enRevision() ? 'warning' : 'danger') }}" title="{{ $plantilla->motivoNoEnviable() }}">{{ $plantilla->estadoMeta() }}</small>@endif</td>
     					</tr>
     				</tbody>
     			</table>

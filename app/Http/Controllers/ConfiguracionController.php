@@ -2916,187 +2916,9 @@ class ConfiguracionController extends Controller
                 return response()->json(['success' => 0, 'message' => 'Empresa no encontrada'], 400);
             }
 
-            // Validar que tenga whatsapp_business_account_id configurado
-            if (empty($empresa->whatsapp_business_account_id)) {
-                return response()->json(['success' => 0, 'message' => 'Debe configurar el WhatsApp Business Account ID primero'], 400);
-            }
+            $r = app(\App\Services\SincronizarPlantillasMeta::class)->sincronizar($empresa, Auth::user()->id);
 
-            // Obtener access_token de la instancia
-            $instance = \App\Instance::where('company_id', Auth::user()->empresa)->where('meta', 0)->where('activo', 1)->first();
-            $accessToken = $instance ? $instance->access_token : null;
-            if (empty($accessToken)) {
-                return response()->json(['success' => 0, 'message' => 'El token de acceso no está configurado en la instancia de Meta'], 400);
-            }
-
-            // Hacer petición cURL a Facebook Graph API
-            $url = 'https://graph.facebook.com/v23.0/' . $empresa->whatsapp_business_account_id . '/message_templates';
-
-            $curl = curl_init();
-            curl_setopt_array($curl, array(
-                CURLOPT_URL => $url,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_ENCODING => '',
-                CURLOPT_MAXREDIRS => 10,
-                CURLOPT_TIMEOUT => 30,
-                CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-                CURLOPT_CUSTOMREQUEST => 'GET',
-                CURLOPT_HTTPHEADER => array(
-                    'Authorization: Bearer ' . $accessToken
-                ),
-            ));
-
-            $response = curl_exec($curl);
-            $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-            $curlError = curl_error($curl);
-            curl_close($curl);
-
-            if ($curlError) {
-                Log::error('Error cURL al obtener plantillas WhatsApp: ' . $curlError);
-                return response()->json(['success' => 0, 'message' => 'Error al conectar con la API de Facebook: ' . $curlError], 400);
-            }
-
-            if ($httpCode != 200) {
-                // Intentar parsear la respuesta para detectar errores específicos de Meta
-                $errorData = json_decode($response, true);
-
-                // Detectar error específico: Phone Number ID en lugar de WABA ID
-                if (json_last_error() === JSON_ERROR_NONE && isset($errorData['error'])) {
-                    $errorCode = isset($errorData['error']['code']) ? $errorData['error']['code'] : null;
-                    $errorMessage = isset($errorData['error']['message']) ? $errorData['error']['message'] : '';
-                    $errorType = isset($errorData['error']['type']) ? $errorData['error']['type'] : '';
-
-                    // Detectar el error 100 relacionado con WhatsAppBusinessPhoneNumber
-                    if ($errorCode == 100 &&
-                        (stripos($errorMessage, 'WhatsAppBusinessPhoneNumber') !== false ||
-                         stripos($errorMessage, 'message_templates') !== false)) {
-
-                        Log::error('Error al obtener plantillas WhatsApp - ID incorrecto detectado: ' . $httpCode . ' - ' . $response);
-                        Log::error('ID utilizado: ' . $empresa->whatsapp_business_account_id);
-
-                        return response()->json([
-                            'success' => 0,
-                            'message' => 'El ID configurado es incorrecto. Está usando un "Phone Number ID" en lugar de un "WhatsApp Business Account ID" (WABA ID). ' .
-                                         'Para obtener las plantillas, necesita el WABA ID. Puede encontrarlo en su cuenta de Meta Business Manager, ' .
-                                         'en la sección de WhatsApp Business Account. El WABA ID es diferente al Phone Number ID que se usa para enviar mensajes.'
-                        ], 400);
-                    }
-                }
-
-                // Para otros errores, mantener el logging detallado
-                Log::error('Error HTTP al obtener plantillas WhatsApp: ' . $httpCode . ' - ' . $response);
-                Log::error('ID utilizado: ' . $empresa->whatsapp_business_account_id);
-
-                // Intentar extraer mensaje de error de Meta si está disponible
-                $mensajeError = 'Error en la respuesta de la API de Facebook (Código: ' . $httpCode . ')';
-                if (json_last_error() === JSON_ERROR_NONE && isset($errorData['error']['message'])) {
-                    $mensajeError .= '. ' . $errorData['error']['message'];
-                }
-
-                return response()->json(['success' => 0, 'message' => $mensajeError], 400);
-            }
-
-            $responseData = json_decode($response, true);
-
-            if (json_last_error() !== JSON_ERROR_NONE) {
-                Log::error('Error al decodificar respuesta JSON: ' . json_last_error_msg());
-                Log::error('Respuesta recibida: ' . $response);
-                return response()->json(['success' => 0, 'message' => 'Error al procesar la respuesta de la API'], 400);
-            }
-
-            if (!isset($responseData['data']) || !is_array($responseData['data'])) {
-                Log::error('Respuesta de API sin campo data: ' . $response);
-                return response()->json(['success' => 0, 'message' => 'La respuesta de la API no contiene plantillas'], 400);
-            }
-
-            // Obtener el número siguiente para las plantillas de la empresa
-            $lastPlantilla = \App\Plantilla::where('empresa', Auth::user()->empresa)
-                ->orderBy('nro', 'desc')
-                ->first();
-            $nro = $lastPlantilla ? ($lastPlantilla->nro + 1) : 1;
-
-            $plantillasGuardadas = 0;
-            $plantillasActualizadas = 0;
-
-            // Procesar cada plantilla
-            foreach ($responseData['data'] as $template) {
-                if (!isset($template['name']) || !isset($template['components'])) {
-                    continue;
-                }
-
-                // Buscar componente con type: "BODY"
-                $bodyComponent = null;
-                $headerComponent = null;
-                foreach ($template['components'] as $component) {
-                    if (isset($component['type']) && $component['type'] === 'BODY') {
-                        $bodyComponent = $component;
-                    }
-                    if (isset($component['type']) && ($component['type'] === 'HEADER' || $component['type'] === 'header')) {
-                        $headerComponent = $component;
-                    }
-                }
-
-                // Si no hay componente BODY, saltar esta plantilla
-                if (!$bodyComponent || !isset($bodyComponent['text'])) {
-                    continue;
-                }
-
-                // Extraer text y body_text
-                $text = $bodyComponent['text'];
-                $bodyText = isset($bodyComponent['example']['body_text'][0])
-                    ? $bodyComponent['example']['body_text'][0]
-                    : [];
-
-                // Extraer body_header si existe componente HEADER con format DOCUMENT
-                $bodyHeader = null;
-                if ($headerComponent && isset($headerComponent['format']) && $headerComponent['format'] === 'DOCUMENT') {
-                    $bodyHeader = 'DOCUMENT';
-                }
-
-                // Verificar si ya existe una plantilla con el mismo título para esta empresa
-                $plantillaExistente = \App\Plantilla::where('empresa', Auth::user()->empresa)
-                    ->where('title', $template['name'])
-                    ->where('lectura', 1)
-                    ->first();
-
-                // Extraer language de la plantilla
-                $language = isset($template['language']) ? $template['language'] : 'en';
-
-                if ($plantillaExistente) {
-                    // Actualizar plantilla existente
-                    $plantillaExistente->contenido = $text;
-                    $plantillaExistente->body_text = json_encode([$bodyText]);
-                    $plantillaExistente->body_header = $bodyHeader;
-                    $plantillaExistente->tipo = 3;
-                    $plantillaExistente->status = 1;
-                    $plantillaExistente->clasificacion = 'Notificación';
-                    $plantillaExistente->lectura = 1;
-                    $plantillaExistente->language = $language;
-                    $plantillaExistente->updated_by = Auth::user()->id;
-                    $plantillaExistente->save();
-                    $plantillasActualizadas++;
-                } else {
-                    // Crear nueva plantilla
-                    $plantilla = new \App\Plantilla();
-                    $plantilla->nro = $nro++;
-                    $plantilla->tipo = 3;
-                    $plantilla->clasificacion = 'Notificación';
-                    $plantilla->title = $template['name'];
-                    $plantilla->contenido = $text;
-                    $plantilla->body_text = json_encode([$bodyText]);
-                    $plantilla->body_header = $bodyHeader;
-                    $plantilla->status = 1;
-                    $plantilla->empresa = Auth::user()->empresa;
-                    $plantilla->lectura = 1;
-                    $plantilla->language = $language;
-                    $plantilla->created_by = Auth::user()->id;
-                    $plantilla->save();
-                    $plantillasGuardadas++;
-                }
-            }
-
-            $mensaje = "Plantillas procesadas correctamente. Nuevas: {$plantillasGuardadas}, Actualizadas: {$plantillasActualizadas}";
-            return response()->json(['success' => 1, 'message' => $mensaje]);
+            return response()->json(['success' => $r['ok'] ? 1 : 0, 'message' => $r['message']], $r['ok'] ? 200 : 400);
 
         } catch (\Exception $e) {
             Log::error('Error al obtener plantillas WhatsApp Meta: ' . $e->getMessage());
@@ -3113,6 +2935,7 @@ class ConfiguracionController extends Controller
         try {
             $plantillas = \App\Plantilla::where('tipo', 3)
                 ->where('status', 1)
+                ->elegibles()
                 ->where('empresa', Auth::user()->empresa)
                 ->select('id', 'title', 'preferida_cron_factura')
                 ->orderBy('title', 'ASC')
@@ -3120,7 +2943,8 @@ class ConfiguracionController extends Controller
 
             return response()->json([
                 'success' => 1,
-                'plantillas' => $plantillas
+                'plantillas' => $plantillas,
+                'sin_aprobar' => \App\Plantilla::sinAprobar(Auth::user()->empresa)
             ]);
         } catch (\Exception $e) {
             Log::error('Error al obtener plantillas Meta para facturas: ' . $e->getMessage());
@@ -3178,6 +3002,12 @@ class ConfiguracionController extends Controller
             $plantillaId = $request->plantilla_id;
             $bodyDinamicParams = $request->input('body_dinamic_params', []);
 
+            // Antes de desmarcar la anterior: si Meta no la ha aprobado no saldría nada.
+            $elegida = \App\Plantilla::where('empresa', Auth::user()->empresa)->find($plantillaId);
+            if ($elegida && ($motivo = $elegida->motivoNoEnviable())) {
+                return response()->json(['success' => 0, 'message' => $motivo], 422);
+            }
+
             // Desmarcar todas las plantillas como preferidas para esta empresa
             \App\Plantilla::where('empresa', Auth::user()->empresa)
                 ->where('tipo', 3)
@@ -3227,6 +3057,7 @@ class ConfiguracionController extends Controller
         try {
             $plantillas = \App\Plantilla::where('tipo', 3)
                 ->where('status', 1)
+                ->elegibles()
                 ->where('empresa', Auth::user()->empresa)
                 ->select('id', 'title', 'preferida_tirilla')
                 ->orderBy('title', 'ASC')
@@ -3234,7 +3065,8 @@ class ConfiguracionController extends Controller
 
             return response()->json([
                 'success' => 1,
-                'plantillas' => $plantillas
+                'plantillas' => $plantillas,
+                'sin_aprobar' => \App\Plantilla::sinAprobar(Auth::user()->empresa)
             ]);
         } catch (\Exception $e) {
             Log::error('Error al obtener plantillas Meta para tirillas: ' . $e->getMessage());
@@ -3291,6 +3123,12 @@ class ConfiguracionController extends Controller
 
             $plantillaId = $request->plantilla_id;
             $bodyDinamicParams = $request->input('body_dinamic_params', []);
+
+            // Antes de desmarcar la anterior: si Meta no la ha aprobado no saldría nada.
+            $elegida = \App\Plantilla::where('empresa', Auth::user()->empresa)->find($plantillaId);
+            if ($elegida && ($motivo = $elegida->motivoNoEnviable())) {
+                return response()->json(['success' => 0, 'message' => $motivo], 422);
+            }
 
             // Desmarcar todas las plantillas como preferidas para esta empresa
             \App\Plantilla::where('empresa', Auth::user()->empresa)

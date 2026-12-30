@@ -3188,6 +3188,17 @@
             $('#plantilla_meta_factura').selectpicker('refresh');
         });
 
+        // Las que Meta no ha aprobado no salen en la lista: se nombran debajo.
+        function avisarPlantillasSinAprobar($select, lista) {
+            var $grupo = $select.closest('.form-group');
+            $grupo.find('.plantillas-sin-aprobar').remove();
+            if (lista && lista.length > 0) {
+                $('<small class="plantillas-sin-aprobar text-warning d-block mt-1"></small>')
+                    .text('Todavía no se pueden usar: ' + lista.join(', ') + '. Las que están en revisión aparecen solas cuando Meta las apruebe.')
+                    .appendTo($grupo);
+            }
+        }
+
         function cargarPlantillasMetaDisponibles() {
             if (window.location.pathname.split("/")[1] === "software") {
                 var url = '/software/empresa/configuracion/get-plantillas-meta-factura';
@@ -3204,6 +3215,7 @@
                 success: function(data) {
                     var $select = $('#plantilla_meta_factura');
                     $select.empty();
+                    avisarPlantillasSinAprobar($select, data.sin_aprobar);
                     $select.append('<option value="">-- Seleccione una plantilla --</option>');
 
                     var idPreferida = null;
@@ -3547,6 +3559,7 @@
                 success: function(data) {
                     var $select = $('#plantilla_meta_tirilla');
                     $select.empty();
+                    avisarPlantillasSinAprobar($select, data.sin_aprobar);
                     $select.append('<option value="">-- Seleccione una plantilla --</option>');
 
                     var idPreferida = null;

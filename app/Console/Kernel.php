@@ -38,6 +38,13 @@ class Kernel extends ConsoleKernel
         // Actualizar status de WhatsApp cada 15 minutos
         $schedule->command('whatsapp:update-status')->everyFifteenMinutes();
 
+        // Estado real de las plantillas en Meta y recibos que esperaban su aprobación.
+        // En minutos distintos a los barridos de facturación, para no sumarles carga.
+        // Va como command (proceso aparte): inicia sesión de un usuario para el PDF.
+        $schedule->command('whatsapp:sincronizar-plantillas')
+            ->cron('7,22,37,52 * * * *')
+            ->withoutOverlapping(60);
+
         // NOTA: whatsapp:sync-meta-logs fue eliminado del scheduler porque el mismo trabajo
         // lo realiza cron-sync-whatsapp-meta-logs-ctrl (CronController::syncWhatsAppMetaLogs).
         // Tener ambos activos duplicaba la ejecución y aumentaba el riesgo de resetear whatsapp=0.

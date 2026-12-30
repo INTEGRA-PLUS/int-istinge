@@ -5778,6 +5778,13 @@ class CronController extends Controller
                     continue;
                 }
 
+                // Es la misma plantilla para todas: si Meta no la deja usar, ninguna
+                // saldría. Quedan con whatsapp=0 y se intentan en la próxima corrida.
+                if ($motivo = $plantilla->motivoNoEnviable()) {
+                    Log::warning("[CRON] envioFacturaWpp: {$motivo}");
+                    break;
+                }
+
                 // Procesar variables dinámicas
                 $bodyTextParams = [];
                 if ($plantilla->body_dinamic) {

@@ -328,7 +328,7 @@ class PlantillasController extends Controller
     {
         $this->getAllPermissions(Auth::user()->id);
         view()->share(['title' => 'Envío de Aviso', 'icon' => 'fas fa-paper-plane']);
-        $plantillas = Plantilla::where('status', 1)->get();
+        $plantillas = Plantilla::where('status', 1)->elegibles()->get();
         $contratos = Contrato::select('contracts.*', 'contactos.id as c_id', 'contactos.nombre as c_nombre', 'contactos.nit as c_nit', 'contactos.telefono1 as c_telefono', 'contactos.email as c_email', 'contactos.barrio as c_barrio')
 			->join('contactos', 'contracts.client_id', '=', 'contactos.id')
 			->where('contracts.status', 1)->get();

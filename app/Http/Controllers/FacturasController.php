@@ -6468,6 +6468,9 @@ class FacturasController extends Controller{
         if (!$plantilla) {
             return back()->with('danger', 'No tiene seleccionada una plantilla para facturas por defecto.');
         }
+        if ($motivo = $plantilla->motivoNoEnviable()) {
+            return back()->with('danger', $motivo);
+        }
             
         // Procesar parámetros de la plantilla
         $bodyTextParams = [];
@@ -6653,6 +6656,9 @@ class FacturasController extends Controller{
 
         if (!$plantilla) {
             return response()->json(['success' => false, 'message' => 'No tiene seleccionada una plantilla para facturas por defecto.']);
+        }
+        if ($motivo = $plantilla->motivoNoEnviable()) {
+            return response()->json(['success' => false, 'message' => $motivo]);
         }
 
         $metaService = new \App\Services\MetaWhatsAppService($instance->access_token);

@@ -66,7 +66,7 @@
     	                <td class="text-center">{{ $plantilla->title }}</td>
     	                <td class="text-center">{{ $plantilla->tipo() }}</td>
     	                <td class="text-center">{{ $plantilla->clasificacion }}</td>
-    	                <td class="text-center text-{{$plantilla->status('true')}}">{{ $plantilla->status() }}</td>
+    	                <td class="text-center text-{{$plantilla->status('true')}}">{{ $plantilla->status() }}@if($plantilla->tipo == 3 && $plantilla->estadoMeta())<br><small class="text-{{ $plantilla->estado_meta == 'APPROVED' ? 'success' : ($plantilla->enRevision() ? 'warning' : 'danger') }}" title="{{ $plantilla->motivoNoEnviable() }}">{{ $plantilla->estadoMeta() }}</small>@endif</td>
     	                <td class="text-center">
     	                	@if(isset($_SESSION['permisos']['704']))
     	                        <a href="{{route('plantillas.show',$plantilla->id)}}" class="btn btn-outline-info btn-icons" title="Ver"><i class="far fa-eye"></i></a>

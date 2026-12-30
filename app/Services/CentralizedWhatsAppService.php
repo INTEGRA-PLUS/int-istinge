@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Traits\ConsumesExternalServices;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class CentralizedWhatsAppService
@@ -137,6 +138,28 @@ class CentralizedWhatsAppService
             ['X-Instance-Token' => $token],
             true
         );
+    }
+
+    /**
+     * Cuánto cupo le queda hoy a la línea y si Meta la tiene frenada.
+     *
+     * @return array|null null si el CRM no contesta. Vacío (= sin dato, se usa el
+     *                    tope por tanda) si la línea no está en el CRM.
+     */
+    public function estadoDeEnvio(string $token)
+    {
+        try {
+            $r = Http::withHeaders(['X-Instance-Token' => $token, 'Accept' => 'application/json'])
+                ->timeout(15)->get($this->baseUri . 'sending-status');
+        } catch (\Throwable $e) {
+            return null;
+        }
+        if (in_array($r->status(), [401, 404], true)) {
+            return [];
+        }
+        $cuerpo = $r->json();
+
+        return $r->successful() && is_array($cuerpo) && !empty($cuerpo['success']) ? $cuerpo : null;
     }
 
     public function decodeResponse($response)

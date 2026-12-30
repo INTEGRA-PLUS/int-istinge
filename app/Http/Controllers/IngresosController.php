@@ -1991,6 +1991,14 @@ class IngresosController extends Controller
             return back()->with('error', 'No hay una plantilla preferida configurada para Tirillas (preferida_tirilla=1).');
         }
 
+        if ($motivo = $plantilla->motivoNoEnviable()) {
+            // En revisión: queda guardado y lo envía whatsapp:sincronizar-plantillas.
+            if ($plantilla->enRevision() && \App\Services\PendientesDePlantilla::guardar($ingreso, $plantilla)) {
+                return back()->with('success', "El pago está registrado. Meta todavía está revisando la plantilla «{$plantilla->title}»: el recibo quedó guardado y se envía solo cuando la apruebe, no hay que reenviarlo.");
+            }
+            return back()->with('error', $motivo);
+        }
+
         // Procesar body_dinamic
         $bodyTextParams = [];
         if ($plantilla->body_dinamic) {
@@ -2168,7 +2176,8 @@ class IngresosController extends Controller
 
             return back()->with('success', 'Mensaje enviado correctamente.');
         } else {
-            return back()->with('error', 'No se pudo enviar el mensaje: ' . json_encode($responseData));
+            $detalle = $responseData['error']['error']['message'] ?? ($responseData['error'] ?? 'Meta no dio detalles');
+            return back()->with('error', 'No se pudo enviar el recibo por WhatsApp. Meta respondió: ' . (is_string($detalle) ? $detalle : json_encode($detalle)));
         }
     }
 

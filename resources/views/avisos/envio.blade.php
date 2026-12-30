@@ -41,6 +41,11 @@
         	        @endforeach
         	    </select>
 
+        	    @php $sinAprobar = $opcion == 'whatsapp' ? \App\Plantilla::sinAprobar(Auth::user()->empresa) : []; @endphp
+        	    @if(count($sinAprobar))
+        	    <small class="text-warning d-block mt-1">Todavía no se pueden usar: {{ implode(', ', $sinAprobar) }}. Las que están en revisión aparecen solas cuando Meta las apruebe.</small>
+        	    @endif
+
         	    <span class="help-block error">
         	        <strong>{{ $errors->first('plantilla') }}</strong>
         	    </span>
@@ -564,7 +569,7 @@
 						telefono: '',
 						status: 'error',
 						message_id: null,
-						error: err.statusText || 'Error de conexión con el servidor'
+						error: (err.responseJSON && err.responseJSON.error) || err.statusText || 'Error de conexión con el servidor'
 					});
 					totalFallidos++;
 				});
